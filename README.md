@@ -86,7 +86,7 @@ Perform these steps separately on **Central A** and **Central B**.
 
 The CronJob runs on **Cluster 1**, so **both Centrals trust Cluster 1’s issuer** for this workflow. A second service account on Cluster 2 is unnecessary.
 
-[Red Hat documentation for RHACS Machine Access](https://docs.redhat.com/en/documentation/red_hat_advanced_cluster_security_for_kubernetes/4.9/html/operating/managing-user-access)
+[Red Hat documentation for RHACS Machine Access](https://docs.redhat.com/en/documentation/red_hat_advanced_cluster_security_for_kubernetes/4.11/html/operating/managing-user-access)
 
 ## 5. Create the CronJob and persistent storage
 
@@ -243,7 +243,7 @@ spec:
 
 The script submits both requests before polling either Central. It matches the generated reports by requester and submission time, so run one demo Job at a time with this service account and these schedules.
 
-[Red Hat API reference for generating and listing compliance reports](https://docs.redhat.com/en/documentation/red_hat_advanced_cluster_security_for_kubernetes/4.9/html/api_reference/compliance-scan-configuration-service)
+[Red Hat API reference for generating and listing compliance reports](https://docs.redhat.com/en/documentation/red_hat_advanced_cluster_security_for_kubernetes/4.11/html/api_reference/compliance-scan-configuration-service)
 
 ## 6. Run the demo
 
