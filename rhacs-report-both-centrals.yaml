@@ -1,0 +1,144 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rhacs-report-downloads
+  namespace: rhacs-reporting
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: rhacs-report-both-centrals
+  namespace: rhacs-reporting
+spec:
+  schedule: "0 6 * * *"
+  suspend: true
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 420
+      template:
+        spec:
+          serviceAccountName: report-collector
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          containers:
+            - name: collect-reports
+              image: registry.access.redhat.com/ubi9/python-312:latest
+              env:
+                - name: CENTRAL_A
+                  value: "https://<central-a-hostname>"
+                - name: SCHEDULE_A
+                  value: "<central-a-schedule-uuid>"
+                - name: CENTRAL_B
+                  value: "https://<central-b-hostname>"
+                - name: SCHEDULE_B
+                  value: "<central-b-schedule-uuid>"
+              command: ["python3", "-u", "-c"]
+              args:
+                - |
+                  import json
+                  import os
+                  import time
+                  import zipfile
+                  from datetime import datetime
+                  from pathlib import Path
+                  from urllib.error import HTTPError
+                  from urllib.parse import urlencode
+                  from urllib.request import Request, urlopen
+
+                  centrals = {
+                      "central-a": (os.environ["CENTRAL_A"], os.environ["SCHEDULE_A"]),
+                      "central-b": (os.environ["CENTRAL_B"], os.environ["SCHEDULE_B"]),
+                  }
+                  api = "/v2/compliance/scan/configurations"
+                  requester = "system:serviceaccount:rhacs-reporting:report-collector"
+                  token_path = Path("/var/run/rhacs/token")
+
+                  def request(central, path, payload=None):
+                      headers = {
+                          "Authorization": f"Bearer {token_path.read_text().strip()}"
+                      }
+                      body = None
+                      if payload is not None:
+                          headers["Content-Type"] = "application/json"
+                          body = json.dumps(payload).encode()
+                      req = Request(central.rstrip("/") + api + path, data=body, headers=headers)
+                      try:
+                          with urlopen(req, timeout=30) as response:
+                              return response.read()
+                      except HTTPError as error:
+                          detail = error.read(1024).decode(errors="replace")
+                          raise RuntimeError(f"{central}: HTTP {error.code}: {detail}") from error
+
+                  def timestamp(value):
+                      return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+                  pending = {}
+                  for name, (central, schedule) in centrals.items():
+                      response = json.loads(request(central, "/reports/run", {
+                          "scanConfigId": schedule,
+                          "reportNotificationMethod": "DOWNLOAD",
+                      }))
+                      if response.get("runState") != "SUBMITTED":
+                          raise SystemExit(f"{name}: submission failed: {response}")
+                      pending[name] = timestamp(response["submittedAt"])
+                      print(f"{name}: SUBMITTED")
+
+                  deadline = time.monotonic() + 300
+                  while pending and time.monotonic() < deadline:
+                      for name, submitted in list(pending.items()):
+                          central, schedule = centrals[name]
+                          history = json.loads(request(central, f"/{schedule}/reports/history"))
+                          for report in history["complianceReportSnapshots"]:
+                              status = report["reportStatus"]
+                              started = status.get("startedAt")
+                              if (
+                                  (report.get("user") or {}).get("name") != requester
+                                  or status.get("reportNotificationMethod") != "DOWNLOAD"
+                                  or not started
+                                  or timestamp(started) < submitted
+                                  or not report.get("isDownloadAvailable")
+                              ):
+                                  continue
+
+                              report_id = report["reportJobId"]
+                              destination = Path(f"/reports/{name}-{report_id}.zip")
+                              temporary = destination.with_suffix(".part")
+                              query = urlencode({"id": report_id})
+                              temporary.write_bytes(request(central, f"/reports/download?{query}"))
+                              with zipfile.ZipFile(temporary) as archive:
+                                  if not any(f.lower().endswith(".csv") for f in archive.namelist()):
+                                      raise SystemExit(f"{name}: downloaded ZIP contains no CSV")
+                              temporary.rename(destination)
+                              print(f"{name}: DOWNLOADED {destination}")
+                              del pending[name]
+                              break
+
+                      if pending:
+                          time.sleep(5)
+
+                  if pending:
+                      raise SystemExit(f"Timed out waiting for: {', '.join(pending)}")
+              volumeMounts:
+                - name: token
+                  mountPath: /var/run/rhacs
+                  readOnly: true
+                - name: reports
+                  mountPath: /reports
+          volumes:
+            - name: token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      audience: central.stackrox.io
+                      expirationSeconds: 600
+                      path: token
+            - name: reports
+              persistentVolumeClaim:
+                claimName: rhacs-report-downloads
