@@ -1,0 +1,1 @@
+# rhacs-openshift-report-collector
