@@ -40,10 +40,10 @@ oc apply -f rhacs-report-both-centrals.yaml
 
 JOB="rhacs-report-both-$(date +%s)"
 oc -n rhacs-reporting create job "$JOB" \
-  --from=cronjob/rhacs-report-both-centrals
-
-oc -n rhacs-reporting logs -f "job/$JOB" \
-  -c collect-reports --pod-running-timeout=120s
+  --from=cronjob/rhacs-report-both-centrals &&
+oc -n rhacs-reporting wait --for=condition=complete "job/$JOB" \
+  --timeout=5m &&
+oc -n rhacs-reporting logs "job/$JOB" -c collect-reports
 ```
 
 The Job submits a report request to each Central, checks report history until both reports are ready, and downloads them as the same service account. Run one demo Job at a time for these schedules. The collector matches reports by requester and submission time.
