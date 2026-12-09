@@ -2,6 +2,8 @@
 
 This demo uses an OpenShift CronJob on Cluster 1 to generate and download compliance reports from two Red Hat Advanced Cluster Security for Kubernetes (RHACS) Central instances. The Job uses a short-lived OpenShift service account token to authenticate to both Centrals.
 
+![rhacs-openshift-report-collector](./docs/Image%201.png)
+
 ## Start here
 
 | Order | File | What you will do |
