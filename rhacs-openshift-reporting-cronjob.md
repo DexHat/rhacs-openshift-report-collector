@@ -70,6 +70,7 @@ CENTRAL_A='https://<central-a-hostname>'
 CENTRAL_B='https://<central-b-hostname>'
 REPORT_ID_A='<report-job-id-from-central-a-log>'
 REPORT_ID_B='<report-job-id-from-central-b-log>'
+
 OUT="$HOME/Downloads/rhacs-reports"
 mkdir -p "$OUT"
 
@@ -81,17 +82,25 @@ download_report() {
     --audience=central.stackrox.io --duration=10m) || return 1
 
   printf 'Authorization: Bearer %s\n' "$token" |
-    curl -fsS -H @- \
+    curl -kfsS -H @- \
       "${central%/}/v2/compliance/scan/configurations/reports/download?id=$report_id" \
       -o "$archive" &&
     unzip -o "$archive" -d "$OUT/$name-$report_id"
 }
 
-download_report "$CENTRAL_A" "$REPORT_ID_A" central-a
-download_report "$CENTRAL_B" "$REPORT_ID_B" central-b
 ```
 
-Open **Downloads → rhacs-reports** and check that each extracted CSV contains the expected cluster and compliance results. If your workstation needs a private CA for the Central routes, pass the trusted PEM bundle to `curl` with `--cacert /path/to/ca-bundle.pem`.
+Open **Downloads → rhacs-reports**. In each extracted report folder,
+open the CSV and verify that it contains the expected cluster names
+and compliance results for that Central.
+
+The `-k` flag skips TLS certificate verification and is intended only
+for the isolated lab. For normal use, remove `-k`. If the Central
+routes use a private CA, replace `-k` with
+`--cacert /path/to/ca-bundle.pem` and use the actual path to the trusted
+PEM bundle.
+
+
 
 ## Troubleshooting
 
