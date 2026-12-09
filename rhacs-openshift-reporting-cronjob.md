@@ -65,7 +65,14 @@ Copy the UUID from each `DOWNLOADED` filename. For example, in `central-a-<repor
 
 Run the following in a Bash or Zsh terminal with `oc` connected to **Cluster 1**. Set the two Central URLs and the two report job IDs:
 
+
 ```bash
+# Example values from the lab
+# CENTRAL_A='https://central-rhacs-operator.apps.rosa.ally-cluster1.o2jz.p3.openshiftapps.com'
+# CENTRAL_B='https://central-stackrox.apps.rosa.ally-cluster2.6wj6.p3.openshiftapps.com'
+# REPORT_ID_A='f7cb0f7d-77f0-4d5d-b974-04dcce44d4d8'
+# REPORT_ID_B='96dfbe42-d65c-4080-b243-fc4d6aff3c92'
+
 CENTRAL_A='https://<central-a-hostname>'
 CENTRAL_B='https://<central-b-hostname>'
 REPORT_ID_A='<report-job-id-from-central-a-log>'
