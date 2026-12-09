@@ -88,6 +88,9 @@ download_report() {
     unzip -o "$archive" -d "$OUT/$name-$report_id"
 }
 
+download_report "$CENTRAL_A" "$REPORT_ID_A" central-a
+download_report "$CENTRAL_B" "$REPORT_ID_B" central-b
+
 ```
 
 Open **Downloads → rhacs-reports**. In each extracted report folder,
